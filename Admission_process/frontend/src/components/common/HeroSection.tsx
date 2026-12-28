@@ -9,13 +9,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ isDark, admissionCycle
   return (
     <section className="w-full bg-[#F8FAFC] dark:bg-[#0b0f19] flex justify-center sticky top-[85px] md:top-[101px] z-0">
       <div 
-        className="w-full relative animate-fade-in"
+        className="w-full relative animate-fade-in aspect-[1983/793]"
         style={{ containerType: 'inline-size' }}
       >
         <img
           src="/banner.png"
           alt="JCER Digital Portal Hero Banner"
-          className="w-full h-auto block"
+          width={1983}
+          height={793}
+          decoding="async"
+          className="w-full h-full object-cover block"
         />
         {/* Dynamic overlay to cover '2026-2027' in banner.png and display the current admission cycle */}
         <div 

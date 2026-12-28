@@ -1,5 +1,24 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { RootState } from '../store';
 import API from '../services/api';
+
+const PUBLIC_PATHS = [
+  '/',
+  '/login',
+  '/privacy-policy',
+  '/terms-of-use',
+  '/support',
+  '/admission/type',
+  '/admission/login',
+  '/admission/register',
+  '/unauthorized',
+  '/module-unavailable',
+];
+
+const isPublicRoute = (pathname: string): boolean =>
+  PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/admission/acknowledgement/');
 
 export interface AcademicYearOption {
   id: string;
@@ -55,12 +74,16 @@ export const AcademicYearProvider: React.FC<{ children: ReactNode }> = ({ childr
     { id: 'ay-2027-28', year: '2027-28', isCurrent: true, status: 'ACTIVE', isOperational: true },
     { id: 'ay-2026-27', year: '2026-27', isCurrent: false, status: 'ARCHIVED', isOperational: true },
   ]);
-  const [loading, setLoading] = useState<boolean>(true);
+  const location = useLocation();
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const shouldSyncWithServer = isAuthenticated && !isPublicRoute(location.pathname);
+
+  const [loading, setLoading] = useState<boolean>(false);
 
   const fetchAcademicYears = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await API.get('/system/academic-years');
+      const res = await API.get('/system/academic-years', { timeout: 10000 });
       if (res.data?.success && res.data?.data) {
         const { currentYear, activeAcademicYear: returnedActive, years } = res.data.data;
         const authoritativeActive = returnedActive || currentYear || DEFAULT_YEAR;
@@ -98,11 +121,13 @@ export const AcademicYearProvider: React.FC<{ children: ReactNode }> = ({ childr
   }, []);
 
   useEffect(() => {
+    if (!shouldSyncWithServer) return;
     fetchAcademicYears();
-  }, [fetchAcademicYears]);
+  }, [fetchAcademicYears, shouldSyncWithServer]);
 
   // Periodic check & window focus sync (30s) so cross-role synchronization happens automatically
   useEffect(() => {
+    if (!shouldSyncWithServer) return;
     const handleFocus = () => {
       fetchAcademicYears();
     };
@@ -116,7 +141,7 @@ export const AcademicYearProvider: React.FC<{ children: ReactNode }> = ({ childr
       window.removeEventListener('focus', handleFocus);
       clearInterval(interval);
     };
-  }, [fetchAcademicYears]);
+  }, [fetchAcademicYears, shouldSyncWithServer]);
 
   // Sync across tabs and custom events
   useEffect(() => {

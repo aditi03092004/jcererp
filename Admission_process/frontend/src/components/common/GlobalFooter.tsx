@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import API from '../../services/api';
+import { fetchPublicSystemConfig } from '../../utils/publicConfig';
 
 interface GlobalFooterProps {
   className?: string;
@@ -19,18 +19,15 @@ export const GlobalFooter: React.FC<GlobalFooterProps> = ({
   useEffect(() => {
     let isMounted = true;
     const loadCopyrightYear = async () => {
-      try {
-        const res = await fetch('/api/system/config');
-        if (res.ok) {
-          const json = await res.json();
-          const year = json.data?.copyrightYear || json.copyrightYear;
-          if (year && isMounted) {
-            setCopyrightYear(String(year));
-            localStorage.setItem('jcer_copyright_year', String(year));
-          }
+      const configData = await fetchPublicSystemConfig();
+      const year = configData?.copyrightYear;
+      if (year && isMounted) {
+        setCopyrightYear(String(year));
+        try {
+          localStorage.setItem('jcer_copyright_year', String(year));
+        } catch {
+          // ignore storage errors
         }
-      } catch (err) {
-        // Fallback value remains active
       }
     };
 

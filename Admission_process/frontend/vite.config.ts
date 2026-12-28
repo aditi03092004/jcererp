@@ -19,81 +19,35 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
-        registerType: 'prompt',
-        includeAssets: ['favicon.ico', 'logo.png', 'emaillogo.png', 'college-view.jpg', 'offline.html', 'pwa-192x192.png', 'pwa-512x512.png', 'icons/icon-192.png', 'icons/icon-512.png'],
-        manifest: {
-          name: 'JCER ERP',
-          short_name: 'JCER ERP',
-          description: 'Student academic dashboard for JCER ERP',
-          start_url: '/student/dashboard',
-          scope: '/',
-          display: 'standalone',
-          orientation: 'portrait-primary',
-          background_color: '#ffffff',
-          theme_color: '#1241a1',
-          icons: [
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/pwa-192x192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'maskable'
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any'
-            },
-            {
-              src: '/pwa-512x512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'maskable'
-            },
-            {
-              src: '/icons/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png',
-              purpose: 'any maskable'
-            },
-            {
-              src: '/icons/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable'
-            }
-          ],
-          screenshots: [
-            {
-              src: '/college-view.jpg',
-              sizes: '1200x800',
-              type: 'image/jpeg',
-              form_factor: 'wide',
-              label: 'JCER Campus View'
-            }
-          ]
-        },
+        registerType: 'autoUpdate',
+        manifest: false,
+        includeAssets: ['favicon.ico', 'logo.png', 'offline.html'],
         devOptions: {
-          enabled: true,
-          type: 'module',
-          navigateFallback: 'index.html',
-          suppressWarnings: true
+          enabled: false,
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2,ttf,eot}'],
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
+          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api/],
+          navigateFallbackDenylist: [/^\/api/, /^\/assets\//, /^\/uploads\//],
           runtimeCaching: [
             {
               urlPattern: /^\/api\/.*$/,
               handler: 'NetworkOnly'
-            }
+            },
+            {
+              urlPattern: ({ request }) => request.destination === 'image',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'jcer-erp-images',
+                expiration: {
+                  maxEntries: 60,
+                  maxAgeSeconds: 7 * 24 * 60 * 60,
+                },
+              },
+            },
           ]
         }
       })
