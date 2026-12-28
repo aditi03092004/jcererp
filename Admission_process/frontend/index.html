@@ -8,9 +8,39 @@
     <!-- PWA Meta Tags -->
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#1241a1" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="apple-touch-icon" href="/logo.png" />
+
+    <!-- Self-heal once if a stale cached HTML references a removed entry JS chunk -->
+    <script>
+      window.addEventListener('error', function (e) {
+        var el = e.target;
+        if (el && el.tagName === 'SCRIPT' && el.src && el.src.indexOf('/assets/') !== -1) {
+          try {
+            if (!sessionStorage.getItem('jcer_entry_reload')) {
+              sessionStorage.setItem('jcer_entry_reload', '1');
+              var tasks = [];
+              if ('caches' in window) {
+                tasks.push(caches.keys().then(function (keys) {
+                  return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                }));
+              }
+              if ('serviceWorker' in navigator) {
+                tasks.push(navigator.serviceWorker.getRegistrations().then(function (regs) {
+                  return Promise.all(regs.map(function (r) { return r.unregister(); }));
+                }));
+              }
+              Promise.all(tasks).finally(function () { window.location.reload(); });
+            }
+          } catch (_) {}
+        }
+      }, true);
+      window.addEventListener('load', function () {
+        try { sessionStorage.removeItem('jcer_entry_reload'); } catch (_) {}
+      });
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

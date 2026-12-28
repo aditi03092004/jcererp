@@ -2,7 +2,9 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
-# Ensure index.html, service worker, and web manifest are never stale
+# Ensure HTML entry, service worker, and web manifest are never stale
+/
+  Cache-Control: no-cache, no-store, must-revalidate
 /index.html
   Cache-Control: no-cache, no-store, must-revalidate
 /sw.js
