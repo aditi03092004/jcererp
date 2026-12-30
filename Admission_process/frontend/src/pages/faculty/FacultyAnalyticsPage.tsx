@@ -27,6 +27,7 @@ export const FacultyAnalyticsPage: React.FC = () => {
   const [subjects, setSubjects] = useState<AnalyticsSubjectItem[]>([]);
   const [loadingSemesters, setLoadingSemesters] = useState<boolean>(true);
   const [loadingSubjects, setLoadingSubjects] = useState<boolean>(false);
+  const [semestersError, setSemestersError] = useState<string | null>(null);
 
   // Total assigned courses count across all assigned semesters
   const totalCoursesCount = semesters.reduce((acc, s) => acc + s.assignedSubjectsCount, 0);
@@ -35,11 +36,13 @@ export const FacultyAnalyticsPage: React.FC = () => {
   const loadSemesters = useCallback(async () => {
     try {
       setLoadingSemesters(true);
+      setSemestersError(null);
       const res = await facultyService.getAnalyticsSemesters(academicYear);
       setSemesters(res || []);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load faculty analytics semesters:', err);
       setSemesters([]);
+      setSemestersError(err.response?.data?.error || err.message || 'Unable to load analytics data. Please try again.');
     } finally {
       setLoadingSemesters(false);
     }
@@ -145,7 +148,22 @@ export const FacultyAnalyticsPage: React.FC = () => {
       </div>
 
       {/* ── Step Views ───────────────────────────────────────────────────────────── */}
-      {currentStep === 'SEMESTERS' && (
+      {currentStep === 'SEMESTERS' && semestersError ? (
+        <div className="p-12 flex flex-col items-center justify-center text-center bg-white dark:bg-neutral-900 rounded-3xl border border-rose-200 dark:border-rose-900 shadow-xs space-y-3">
+          <h3 className="text-base font-bold text-rose-600 dark:text-rose-400">
+            Unable to Load Analytics Data
+          </h3>
+          <p className="text-sm text-neutral-500 max-w-md">{semestersError}</p>
+          <button
+            type="button"
+            onClick={loadSemesters}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
+      ) : currentStep === 'SEMESTERS' && (
         <SemesterSelectorView
           semesters={semesters}
           loading={loadingSemesters}

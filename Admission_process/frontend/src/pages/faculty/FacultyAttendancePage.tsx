@@ -149,6 +149,7 @@ export const FacultyAttendancePage: React.FC = () => {
   // Core Data States
   const [courses, setCourses] = useState<FacultyAssignmentItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Workspace Data & Date/Period State
@@ -247,12 +248,15 @@ export const FacultyAttendancePage: React.FC = () => {
   // Load all attendance courses for active AY
   const loadCourses = useCallback(async () => {
     setLoading(true);
+    setFetchError(null);
     try {
       const list = await facultyService.getAttendanceCourses(undefined, activeAY);
       setCourses(list || []);
     } catch (err: any) {
       console.error('Failed to load attendance courses:', err);
-      const errMsg = err.response?.data?.error || 'Unable to load attendance data. Please refresh and try again.';
+      const errMsg = err.response?.data?.error || err.message || 'Unable to load attendance data. Please refresh and try again.';
+      setCourses([]);
+      setFetchError(errMsg);
       setNotification({
         type: 'error',
         message: errMsg,
@@ -1208,6 +1212,22 @@ export const FacultyAttendancePage: React.FC = () => {
             <div className="bg-white p-8 rounded-[22px] border-2 border-black text-center space-y-2">
               <RefreshCw className="w-6 h-6 animate-spin text-slate-800 mx-auto mb-2" />
               <p className="text-slate-600 font-medium text-xs">Loading assigned semesters...</p>
+            </div>
+          ) : fetchError ? (
+            <div className="bg-white p-8 rounded-[22px] border-2 border-red-300 text-center space-y-3">
+              <div className="w-10 h-10 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto">
+                <AlertCircle className="w-5 h-5" />
+              </div>
+              <h3 className="text-sm font-bold text-slate-800">Unable to Load Teaching Assignments</h3>
+              <p className="text-xs text-slate-600 max-w-md mx-auto">{fetchError}</p>
+              <button
+                type="button"
+                onClick={loadCourses}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Retry</span>
+              </button>
             </div>
           ) : distinctSemesters.length === 0 ? (
             <div className="bg-white p-8 rounded-[22px] border-2 border-black text-center space-y-2">

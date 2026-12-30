@@ -5,6 +5,8 @@ import Subject from '../models/Subject';
 import Department from '../models/Department';
 import Student from '../models/Student';
 import User from '../models/User';
+import Teacher from '../models/Teacher';
+import AcademicYear from '../models/AcademicYear';
 import StudentAcademicEnrollment from '../models/StudentAcademicEnrollment';
 import AssessmentConfiguration, {
   MainQuestionDef,
@@ -56,6 +58,28 @@ const getAYVariants = (ay?: string): string[] => {
   return Array.from(variants);
 };
 
+const resolveAYVariants = async (academicYear?: string): Promise<string[]> => {
+  let resolved = academicYear;
+  if (academicYear && /^[0-9a-fA-F-]{36}$/.test(academicYear)) {
+    const ayRecord = await AcademicYear.findByPk(academicYear);
+    if (ayRecord?.year) {
+      resolved = ayRecord.year;
+    }
+  }
+  return getAYVariants(resolved);
+};
+
+const buildFacultyOwnerWhere = async (userId: string): Promise<any> => {
+  const teachers = await Teacher.findAll({ where: { userId }, attributes: ['id'] });
+  const teacherIds = teachers.map((t) => t.id).filter(Boolean);
+  return {
+    [Op.or]: [
+      { userId },
+      ...(teacherIds.length > 0 ? [{ teacherId: { [Op.in]: teacherIds } }] : []),
+    ],
+  };
+};
+
 export const bitwiseMarksService = {
   /**
    * 1. Authorization check helper: Ensures faculty is assigned to this subject & semester
@@ -66,11 +90,12 @@ export const bitwiseMarksService = {
     semester: number,
     academicYear?: string
   ): Promise<{ assignment: FacultyAssignment; departmentId: string }> {
-    const ayVariants = getAYVariants(academicYear);
+    const ayVariants = await resolveAYVariants(academicYear);
+    const ownerWhere = await buildFacultyOwnerWhere(userId);
 
     const assignment = await FacultyAssignment.findOne({
       where: {
-        userId,
+        ...ownerWhere,
         subjectId,
         semester,
         academicYear: { [Op.in]: ayVariants },
@@ -114,12 +139,13 @@ export const bitwiseMarksService = {
    * 2. PAGE 1: Fetch authorized semesters for faculty with real progress stats
    */
   async getAuthorizedSemesters(userId: string, academicYear?: string) {
-    const ayVariants = getAYVariants(academicYear);
+    const ayVariants = await resolveAYVariants(academicYear);
     const cleanAY = normalizeAY(academicYear);
+    const ownerWhere = await buildFacultyOwnerWhere(userId);
 
     const assignments = await FacultyAssignment.findAll({
       where: {
-        userId,
+        ...ownerWhere,
         academicYear: { [Op.in]: ayVariants },
         status: 'ACTIVE',
       },
@@ -248,12 +274,13 @@ export const bitwiseMarksService = {
    * 3. PAGE 2: Fetch subjects for a semester with status for each assessment
    */
   async getAuthorizedSubjectsForSemester(userId: string, semester: number, academicYear?: string) {
-    const ayVariants = getAYVariants(academicYear);
+    const ayVariants = await resolveAYVariants(academicYear);
     const cleanAY = normalizeAY(academicYear);
+    const ownerWhere = await buildFacultyOwnerWhere(userId);
 
     const assignments = await FacultyAssignment.findAll({
       where: {
-        userId,
+        ...ownerWhere,
         semester,
         academicYear: { [Op.in]: ayVariants },
         status: 'ACTIVE',

@@ -1,15 +1,23 @@
-import axios from 'axios';
+import API from './api';
 
-const API_BASE_URL = '/api';
+const resolveApiBaseUrl = (): string => {
+  const raw = API.defaults.baseURL || import.meta.env.VITE_API_URL || '/api';
+  return String(raw).replace(/\/+$/, '');
+};
 
-const getAuthHeaders = () => {
-  const token = localStorage.getItem('token');
-  return {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-  };
+/**
+ * Ensures API responses are parsed JSON objects rather than an SPA HTML fallback.
+ * Prevents silent empty-array states if a reverse proxy or CDN misroutes /api calls.
+ */
+const assertJsonResponse = (res: any, context: string): any => {
+  const data = res?.data;
+  if (typeof data !== 'object' || data === null) {
+    throw new Error(`Invalid response received while loading ${context}. Please verify backend API configuration.`);
+  }
+  if (data.success === false) {
+    throw new Error(data.error || data.message || `Failed to load ${context}.`);
+  }
+  return data;
 };
 
 export interface FacultyAssignmentItem {
@@ -618,8 +626,8 @@ export const facultyService = {
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     if (semester && semester !== 'ALL') params.append('semester', semester);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const res = await axios.get(`${API_BASE_URL}/faculty/dashboard${qs}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/dashboard${qs}`);
+    return assertJsonResponse(res, 'faculty dashboard').data;
   },
 
   /**
@@ -629,16 +637,17 @@ export const facultyService = {
     const params = new URLSearchParams();
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const res = await axios.get(`${API_BASE_URL}/faculty/assignments${qs}`, getAuthHeaders());
-    return res.data.data || [];
+    const res = await API.get(`/faculty/assignments${qs}`);
+    const payload = assertJsonResponse(res, 'teaching assignments');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
    * Fetches teaching profile, eligibility, and capabilities for current faculty
    */
   async getTeachingProfile(): Promise<any> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/teaching-profile`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get('/faculty/teaching-profile');
+    return assertJsonResponse(res, 'teaching profile').data;
   },
 
   /**
@@ -650,24 +659,24 @@ export const facultyService = {
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const queryString = params.toString() ? `?${params.toString()}` : '';
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance${queryString}`, getAuthHeaders());
-    return res.data.data || [];
+    const res = await API.get(`/faculty/attendance${queryString}`);
+    const payload = assertJsonResponse(res, 'attendance courses');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
    * Fetches detailed attendance workspace for a single course
    */
   async getAttendanceWorkspace(assignmentId: string): Promise<FacultyAttendanceWorkspaceData> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/${assignmentId}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/attendance/${assignmentId}`);
+    return assertJsonResponse(res, 'attendance workspace').data;
   },
 
   /**
    * Downloads official Class-wise Attendance Register Excel spreadsheet
    */
   async exportAttendanceExcel(assignmentId: string): Promise<void> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/${assignmentId}/export`, {
-      ...getAuthHeaders(),
+    const res = await API.get(`/faculty/attendance/${assignmentId}/export`, {
       responseType: 'blob',
     });
 
@@ -704,12 +713,8 @@ export const facultyService = {
       records: Array<{ studentId: string; status: 'PRESENT' | 'ABSENT' | 'EXCUSED' }>;
     }
   ): Promise<FacultyAttendanceWorkspaceData> {
-    const res = await axios.post(
-      `${API_BASE_URL}/faculty/attendance/${assignmentId}`,
-      payload,
-      getAuthHeaders()
-    );
-    return res.data.data;
+    const res = await API.post(`/faculty/attendance/${assignmentId}`, payload);
+    return assertJsonResponse(res, 'save attendance').data;
   },
 
 
@@ -720,8 +725,8 @@ export const facultyService = {
     const params = new URLSearchParams();
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const res = await axios.get(`${API_BASE_URL}/faculty/analytics${qs}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/analytics${qs}`);
+    return assertJsonResponse(res, 'faculty analytics').data;
   },
 
   /**
@@ -731,8 +736,9 @@ export const facultyService = {
     const params = new URLSearchParams();
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const qs = params.toString() ? `?${params.toString()}` : '';
-    const res = await axios.get(`${API_BASE_URL}/faculty/analytics/semesters${qs}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/analytics/semesters${qs}`);
+    const payload = assertJsonResponse(res, 'analytics semesters');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
@@ -742,8 +748,9 @@ export const facultyService = {
     const params = new URLSearchParams();
     params.append('semester', semester.toString());
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
-    const res = await axios.get(`${API_BASE_URL}/faculty/analytics/subjects?${params.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/analytics/subjects?${params.toString()}`);
+    const payload = assertJsonResponse(res, 'analytics subjects');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
@@ -762,8 +769,8 @@ export const facultyService = {
     if (params.section && params.section !== 'ALL') q.append('section', params.section);
     if (params.academicYear && params.academicYear !== 'ALL') q.append('academicYear', params.academicYear);
     if (params.dateRange && params.dateRange !== 'ALL') q.append('dateRange', params.dateRange);
-    const res = await axios.get(`${API_BASE_URL}/faculty/analytics/attendance?${q.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/analytics/attendance?${q.toString()}`);
+    return assertJsonResponse(res, 'attendance analytics').data;
   },
 
   /**
@@ -782,16 +789,16 @@ export const facultyService = {
     if (params.section && params.section !== 'ALL') q.append('section', params.section);
     if (params.academicYear && params.academicYear !== 'ALL') q.append('academicYear', params.academicYear);
     if (params.assessmentType) q.append('assessmentType', params.assessmentType);
-    const res = await axios.get(`${API_BASE_URL}/faculty/analytics/marks?${q.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/analytics/marks?${q.toString()}`);
+    return assertJsonResponse(res, 'marks analytics').data;
   },
 
   /**
    * Fetches complete attendance history for an assignment
    */
   async getAttendanceHistory(assignmentId: string): Promise<AttendanceHistoryData> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/history/${assignmentId}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/attendance/history/${assignmentId}`);
+    return assertJsonResponse(res, 'attendance history').data;
   },
 
   /**
@@ -799,8 +806,8 @@ export const facultyService = {
    */
   async getCompleteAttendanceHistory(assignmentId: string, month?: string): Promise<CompleteAttendanceData> {
     const qs = month ? `?month=${month}` : '';
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/complete-history/${assignmentId}${qs}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/attendance/complete-history/${assignmentId}${qs}`);
+    return assertJsonResponse(res, 'complete attendance history').data;
   },
 
   /**
@@ -815,32 +822,24 @@ export const facultyService = {
       classroom?: string;
     }
   ): Promise<any> {
-    const res = await axios.post(
-      `${API_BASE_URL}/faculty/attendance/schedule-session/${assignmentId}`,
-      payload,
-      getAuthHeaders()
-    );
-    return res.data.data;
+    const res = await API.post(`/faculty/attendance/schedule-session/${assignmentId}`, payload);
+    return assertJsonResponse(res, 'schedule class session').data;
   },
 
   /**
    * Explicitly marks a scheduled class session as Cancelled
    */
   async cancelClassSession(sessionId: string, reason: string): Promise<any> {
-    const res = await axios.post(
-      `${API_BASE_URL}/faculty/attendance/cancel-session/${sessionId}`,
-      { reason },
-      getAuthHeaders()
-    );
-    return res.data.data;
+    const res = await API.post(`/faculty/attendance/cancel-session/${sessionId}`, { reason });
+    return assertJsonResponse(res, 'cancel class session').data;
   },
 
   /**
    * Fetches detailed session information with student records for correction workspace
    */
   async getAttendanceSessionDetail(sessionId: string): Promise<AttendanceSessionDetailData> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/session/${sessionId}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/attendance/session/${sessionId}`);
+    return assertJsonResponse(res, 'attendance session detail').data;
   },
 
   /**
@@ -857,20 +856,17 @@ export const facultyService = {
       }>;
     }
   ): Promise<AttendanceSessionDetailData> {
-    const res = await axios.post(
-      `${API_BASE_URL}/faculty/attendance/session/${sessionId}/correction`,
-      payload,
-      getAuthHeaders()
-    );
-    return res.data.data;
+    const res = await API.post(`/faculty/attendance/session/${sessionId}/correction`, payload);
+    return assertJsonResponse(res, 'correct attendance').data;
   },
 
   /**
    * Fetches all attendance correction audit logs for an assignment
    */
   async getAttendanceCorrections(assignmentId: string): Promise<AttendanceCorrectionLogItem[]> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/corrections/${assignmentId}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/attendance/corrections/${assignmentId}`);
+    const payload = assertJsonResponse(res, 'attendance corrections');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
@@ -883,8 +879,9 @@ export const facultyService = {
     if (semester && semester !== 'ALL') params.append('semester', semester);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/students/search${qs}`, getAuthHeaders());
-    return res.data.data || [];
+    const res = await API.get(`/faculty/attendance/students/search${qs}`);
+    const payload = assertJsonResponse(res, 'student search');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
@@ -895,8 +892,8 @@ export const facultyService = {
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/attendance/students/${studentId}${qs}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/attendance/students/${studentId}${qs}`);
+    return assertJsonResponse(res, 'student attendance').data;
   },
 
   /**
@@ -906,8 +903,8 @@ export const facultyService = {
     academicYears: string[];
     cohorts: FacultyAllSubjectCohort[];
   }> {
-    const res = await axios.get(`${API_BASE_URL}/faculty/all-subject-attendance/cohorts`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get('/faculty/all-subject-attendance/cohorts');
+    return assertJsonResponse(res, 'all subject attendance cohorts').data;
   },
 
   /**
@@ -926,11 +923,8 @@ export const facultyService = {
     if (params.section && params.section !== 'ALL') {
       q.append('section', params.section);
     }
-    const res = await axios.get(
-      `${API_BASE_URL}/faculty/all-subject-attendance/register?${q.toString()}`,
-      getAuthHeaders()
-    );
-    return res.data.data;
+    const res = await API.get(`/faculty/all-subject-attendance/register?${q.toString()}`);
+    return assertJsonResponse(res, 'consolidated attendance register').data;
   },
 
   /**
@@ -951,7 +945,7 @@ export const facultyService = {
     }
     const token = localStorage.getItem('token');
     if (token) q.append('token', token);
-    return `${API_BASE_URL}/faculty/all-subject-attendance/export?${q.toString()}`;
+    return `${resolveApiBaseUrl()}/faculty/all-subject-attendance/export?${q.toString()}`;
   },
 
   // ══════════════════════════════════════════════════════════════════════════════
@@ -966,8 +960,9 @@ export const facultyService = {
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/semesters${qs}`, getAuthHeaders());
-    return res.data.data || [];
+    const res = await API.get(`/faculty/marks/semesters${qs}`);
+    const payload = assertJsonResponse(res, 'marks semesters');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
@@ -978,8 +973,9 @@ export const facultyService = {
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
     const qs = params.toString() ? `?${params.toString()}` : '';
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/semesters/${semester}/subjects${qs}`, getAuthHeaders());
-    return res.data.data || [];
+    const res = await API.get(`/faculty/marks/semesters/${semester}/subjects${qs}`);
+    const payload = assertJsonResponse(res, 'marks subjects');
+    return Array.isArray(payload.data) ? payload.data : [];
   },
 
   /**
@@ -997,8 +993,8 @@ export const facultyService = {
     params.append('assessmentType', assessmentType);
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/config?${params.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/marks/config?${params.toString()}`);
+    return assertJsonResponse(res, 'assessment configuration').data;
   },
 
   /**
@@ -1014,8 +1010,8 @@ export const facultyService = {
     confirmIncompatibleChange?: boolean;
     academicYear?: string;
   }): Promise<{ success?: boolean; requiresConfirmation?: boolean; message?: string; data?: any }> {
-    const res = await axios.post(`${API_BASE_URL}/faculty/marks/config`, payload, getAuthHeaders());
-    return res.data;
+    const res = await API.post('/faculty/marks/config', payload);
+    return assertJsonResponse(res, 'save assessment configuration');
   },
 
   /**
@@ -1033,8 +1029,8 @@ export const facultyService = {
     params.append('assessmentType', assessmentType);
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/workspace?${params.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/marks/workspace?${params.toString()}`);
+    return assertJsonResponse(res, 'marks workspace').data;
   },
 
   /**
@@ -1053,8 +1049,8 @@ export const facultyService = {
     isDraft?: boolean;
     academicYear?: string;
   }): Promise<{ success: boolean; message: string }> {
-    const res = await axios.post(`${API_BASE_URL}/faculty/marks/save`, payload, getAuthHeaders());
-    return res.data;
+    const res = await API.post('/faculty/marks/save', payload);
+    return assertJsonResponse(res, 'save marks');
   },
 
   /**
@@ -1070,8 +1066,8 @@ export const facultyService = {
     params.append('semester', String(semester));
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/assignments?${params.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/marks/assignments?${params.toString()}`);
+    return assertJsonResponse(res, 'assignment workspace').data;
   },
 
   /**
@@ -1084,8 +1080,8 @@ export const facultyService = {
     confirmPatternChange?: boolean;
     academicYear?: string;
   }): Promise<{ success: boolean; message: string; configuration: any }> {
-    const res = await axios.post(`${API_BASE_URL}/faculty/marks/assignments/config`, payload, getAuthHeaders());
-    return res.data;
+    const res = await API.post('/faculty/marks/assignments/config', payload);
+    return assertJsonResponse(res, 'save assignment configuration');
   },
 
   /**
@@ -1105,8 +1101,8 @@ export const facultyService = {
     isDraft?: boolean;
     academicYear?: string;
   }): Promise<{ success: boolean; message: string }> {
-    const res = await axios.post(`${API_BASE_URL}/faculty/marks/assignments`, payload, getAuthHeaders());
-    return res.data;
+    const res = await API.post('/faculty/marks/assignments', payload);
+    return assertJsonResponse(res, 'save assignment marks');
   },
 
   /**
@@ -1122,8 +1118,8 @@ export const facultyService = {
     params.append('semester', String(semester));
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/final-internal?${params.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/marks/final-internal?${params.toString()}`);
+    return assertJsonResponse(res, 'final internal marks').data;
   },
 
   /**
@@ -1136,8 +1132,8 @@ export const facultyService = {
     policy?: any;
     academicYear?: string;
   }): Promise<{ success: boolean; message: string }> {
-    const res = await axios.post(`${API_BASE_URL}/faculty/marks/final-internal`, payload, getAuthHeaders());
-    return res.data;
+    const res = await API.post('/faculty/marks/final-internal', payload);
+    return assertJsonResponse(res, 'save final internal marks');
   },
 
   /**
@@ -1153,8 +1149,8 @@ export const facultyService = {
     params.append('semester', String(semester));
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
 
-    const res = await axios.get(`${API_BASE_URL}/faculty/marks/external?${params.toString()}`, getAuthHeaders());
-    return res.data.data;
+    const res = await API.get(`/faculty/marks/external?${params.toString()}`);
+    return assertJsonResponse(res, 'external marks').data;
   },
 
   /**
@@ -1170,8 +1166,8 @@ export const facultyService = {
     }>;
     academicYear?: string;
   }): Promise<{ success: boolean; message: string }> {
-    const res = await axios.post(`${API_BASE_URL}/faculty/marks/external`, payload, getAuthHeaders());
-    return res.data;
+    const res = await API.post('/faculty/marks/external', payload);
+    return assertJsonResponse(res, 'save external marks');
   },
 
   /**
@@ -1183,11 +1179,7 @@ export const facultyService = {
     params.append('semester', String(semester));
     if (academicYear && academicYear !== 'ALL') params.append('academicYear', academicYear);
 
-    const token = localStorage.getItem('token');
-    const response = await axios.get(`${API_BASE_URL}/faculty/marks/export?${params.toString()}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+    const response = await API.get(`/faculty/marks/export?${params.toString()}`, {
       responseType: 'blob',
     });
     return response.data;
@@ -1197,35 +1189,24 @@ export const facultyService = {
    * Retries Google Drive synchronization for Bitwise Marks
    */
   async retryDriveSync(subjectId: string, semester: number, academicYear?: string): Promise<{ success: boolean; message: string }> {
-    const res = await axios.post(
-      `${API_BASE_URL}/faculty/marks/sync-retry`,
-      { subjectId, semester, academicYear },
-      getAuthHeaders()
-    );
-    return res.data;
+    const res = await API.post('/faculty/marks/sync-retry', { subjectId, semester, academicYear });
+    return assertJsonResponse(res, 'retry Drive sync');
   },
 
   /**
    * Submits assessment to HOD for review
    */
   async submitAssessmentForHodReview(assessmentId: string): Promise<{ success: boolean; message: string; data?: any }> {
-    const res = await axios.post(
-      `${API_BASE_URL}/faculty/marks/assessments/${assessmentId}/submit`,
-      {},
-      getAuthHeaders()
-    );
-    return res.data;
+    const res = await API.post(`/faculty/marks/assessments/${assessmentId}/submit`, {});
+    return assertJsonResponse(res, 'submit assessment');
   },
 
   /**
    * Gets assessment submission and review workflow status
    */
   async getAssessmentWorkflowStatus(assessmentId: string): Promise<{ success: boolean; data: any }> {
-    const res = await axios.get(
-      `${API_BASE_URL}/faculty/marks/assessments/${assessmentId}/status`,
-      getAuthHeaders()
-    );
-    return res.data;
+    const res = await API.get(`/faculty/marks/assessments/${assessmentId}/status`);
+    return assertJsonResponse(res, 'assessment workflow status');
   },
 };
 

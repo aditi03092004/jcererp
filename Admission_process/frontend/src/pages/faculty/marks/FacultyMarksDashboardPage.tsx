@@ -24,6 +24,7 @@ export const FacultyMarksDashboardPage: React.FC = () => {
   const [semesters, setSemesters] = useState<BitwiseSemesterCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
 
   const deptName = user?.department?.name || 'Computer Science & Engineering';
 
@@ -31,10 +32,14 @@ export const FacultyMarksDashboardPage: React.FC = () => {
     try {
       if (isManual) setRefreshing(true);
       else setLoading(true);
+      setFetchError(null);
       const data = await facultyService.getBitwiseSemesters(academicYear);
       setSemesters(data);
     } catch (err: any) {
-      toast.error(err.response?.data?.error || 'Failed to load semester marks overview.');
+      const msg = err.response?.data?.error || err.message || 'Failed to load semester marks overview.';
+      setSemesters([]);
+      setFetchError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -107,6 +112,28 @@ export const FacultyMarksDashboardPage: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      ) : fetchError ? (
+        <div className="bg-white dark:bg-neutral-900 border border-rose-200 dark:border-rose-900 rounded-2xl p-12 text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 mx-auto flex items-center justify-center">
+            <AlertCircle className="w-6 h-6" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
+              Unable to Load Assigned Semesters
+            </h3>
+            <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-md mx-auto">
+              {fetchError}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => fetchSemesters(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
         </div>
       ) : semesters.length === 0 ? (
         <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl p-12 text-center space-y-4 shadow-sm">

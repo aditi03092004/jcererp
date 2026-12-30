@@ -2475,7 +2475,10 @@ export const getHodFacultyList = async (req: AuthenticatedRequest, res: Response
       teachers.map(async (t: any) => {
         // Fetch ALL active assignments across all teaching departments for this faculty
         const allAssignments = await FacultyAssignment.findAll({
-          where: { userId: t.userId, status: 'ACTIVE' },
+          where: {
+            [Op.or]: [{ userId: t.userId }, { teacherId: t.id }],
+            status: 'ACTIVE',
+          },
           include: [
             { model: Subject, as: 'subject', attributes: ['id', 'name', 'code', 'credits', 'cycle', 'schemeId'] },
             { model: Department, as: 'department', attributes: ['id', 'name', 'code'] },

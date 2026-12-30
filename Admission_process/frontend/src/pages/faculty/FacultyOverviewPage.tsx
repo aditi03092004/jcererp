@@ -23,16 +23,20 @@ export const FacultyOverviewPage: React.FC = () => {
   const { academicYear } = useAcademicYear();
 
   const [loading, setLoading] = useState<boolean>(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [data, setData] = useState<FacultyDashboardData | null>(null);
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
 
   const loadDashboard = useCallback(async () => {
     try {
       setLoading(true);
+      setFetchError(null);
       const res = await facultyService.getDashboard(academicYear);
       setData(res);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load faculty dashboard:', err);
+      setData(null);
+      setFetchError(err.response?.data?.error || err.message || 'Unable to load teaching assignments. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -200,13 +204,26 @@ export const FacultyOverviewPage: React.FC = () => {
           <span className="text-xs font-black tracking-wider text-neutral-500 dark:text-neutral-400 uppercase">
             HOD Teaching Allocations & Course Access
           </span>
-          <span className="text-xs text-neutral-400 font-medium">Academic Year 2026-27</span>
+          <span className="text-xs text-neutral-400 font-medium">Academic Year {academicYear || '2026-27'}</span>
         </div>
 
         {loading ? (
           <div className="p-12 flex flex-col items-center justify-center text-neutral-400">
             <Loader2 className="w-8 h-8 animate-spin text-blue-500 mb-2" />
             <p className="text-xs font-semibold">Loading assigned courses...</p>
+          </div>
+        ) : fetchError ? (
+          <div className="p-12 text-center space-y-3">
+            <p className="text-sm font-bold text-rose-600 dark:text-rose-400">Unable to load teaching assignments</p>
+            <p className="text-xs text-neutral-500 max-w-md mx-auto">{fetchError}</p>
+            <button
+              type="button"
+              onClick={loadDashboard}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs font-bold hover:bg-neutral-800 transition-colors cursor-pointer"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Retry</span>
+            </button>
           </div>
         ) : filteredAssignments.length === 0 ? (
           <div className="p-12 text-center text-neutral-400">
